@@ -1,0 +1,9 @@
+question,answer
+How many compounds have ≥1 known treatment relationship?,"387 of 1,552 (24.9%)"
+How many diseases have ≥1 known treatment?,77 of 137 (56.2%)
+How many compounds have no gene-binding relationship?,163 (10.5%) have no CbG edge; 112 (7.2%) have no gene link of any kind (CbG/CuG/CdG)
+How many diseases have no gene-association relationship?,3 (2.2%) have no DaG edge; 3 (2.2%) have no gene link of any kind (DaG/DuG/DdG)
+How many compound–disease pairs could theoretically be evaluated?,"212,624 possible pairs; 211,479 are unlabeled candidates after removing treats and palliates"
+Known treatment edges vs all possible pairs?,"755 / 212,624 = 0.355% (about 1 in 282)"
+Are treats concentrated on a few compounds or diseases?,top 10% of compounds hold 69% of treats edges (Gini 0.85); top 10 diseases hold 43% (Gini 0.73)
+How much of the graph is reachable through the relations the GNN uses?,"96.0% of nodes are in one connected component; median 2-hop neighbourhood = 6.8% of the graph for compounds, 42.9% for diseases; 100% of treats pairs are connected within 4 hops without any treats/palliates edge (78% within 2)"
