@@ -41,8 +41,13 @@ def _damp(A: sp.csr_matrix, w: float) -> sp.csr_matrix:
     return sp.diags(rinv) @ A @ sp.diags(cinv)
 
 
-def metapath_features(g: HetGraph, keep_ctd: np.ndarray, w: float = 0.4):
-    """Return (features[nCompound, nDisease, K], names)."""
+def metapath_features(g: HetGraph, keep_ctd: np.ndarray, w: float = 0.4, drop_self_walk: bool = False):
+    """Return (features[nCompound, nDisease, K], names).
+
+    drop_self_walk=True removes the C'=C term of CcSEcCtD (compound -> side effect -> the SAME
+    compound -> disease). Without it, a training pair's own treats edge adds a walk to its own
+    feature, which is absent for held-out pairs. Default False keeps the original behaviour.
+    """
     cache: dict[str, sp.csr_matrix] = {}
     mats, names = [], []
     for name, steps in METAPATHS.items():
@@ -51,12 +56,15 @@ def metapath_features(g: HetGraph, keep_ctd: np.ndarray, w: float = 0.4):
             warnings.warn(f"metapath {name} skipped, missing relation(s): {missing}")
             continue
         M = None
-        for me, rev in steps:
+        for step_i, (me, rev) in enumerate(steps):
             if me not in cache:
                 cache[me] = g.matrix(me, keep_ctd if me == "CtD" else None)
             A = cache[me].T.tocsr() if rev else cache[me]
             A = _damp(A, w)
             M = A if M is None else M @ A
+            if drop_self_walk and name == "CcSEcCtD" and step_i == 1:
+                M = (M - sp.diags(M.diagonal())).tocsr()   # compound x compound: drop C' == C
+                M.eliminate_zeros()
         M = M.toarray()
         pos = M[M > 0]
         scale = pos.mean() if pos.size else 1.0

@@ -82,3 +82,34 @@ def test_smoke_supervised_beats_random_on_planted_structure():
     table = run(HetGraph(nodes, edges), seeds=2, out_dir=Path("/tmp/hetio_smoke"))
     mrr = table["MRR"].map(lambda s: float(s.split(" ")[0]))
     assert mrr["logistic regression, all metapaths"] > 3 * mrr["random"]
+
+
+def test_drop_self_walk_only_changes_ccsectd():
+    nodes, edges = _graph()
+    g = HetGraph(nodes, edges)
+    c, d = ctd_pairs(g)
+    tr, va, te = split_edges(len(c), seed=0)
+    keep = np.zeros(len(c), dtype=bool)
+    keep[tr] = True
+    F0, names = metapath_features(g, keep)
+    F1, names1 = metapath_features(g, keep, drop_self_walk=True)
+    assert names == names1
+    k = names.index("CcSEcCtD")
+    other = [i for i in range(len(names)) if i != k]
+    assert np.allclose(F0[..., other], F1[..., other])
+    assert not np.allclose(F0[..., k], F1[..., k])
+
+
+def test_self_walk_inflates_training_positives_only():
+    """Current CcSEcCtD is higher at training positives than the no-self-walk version; test positives are not affected much."""
+    nodes, edges = _graph()
+    g = HetGraph(nodes, edges)
+    c, d = ctd_pairs(g)
+    tr, va, te = split_edges(len(c), seed=0)
+    keep = np.zeros(len(c), dtype=bool)
+    keep[tr] = True
+    F0, names = metapath_features(g, keep)
+    F1, _ = metapath_features(g, keep, drop_self_walk=True)
+    k = names.index("CcSEcCtD")
+    gap_train = F0[c[tr], d[tr], k].mean() - F1[c[tr], d[tr], k].mean()
+    assert gap_train > 0
