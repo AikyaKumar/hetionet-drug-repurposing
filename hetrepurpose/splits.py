@@ -25,3 +25,18 @@ def cpd_matrix(g, shape):
         return np.zeros(shape, dtype=bool)
     r = g.rel["CpD"]
     return pair_matrix(shape, r.src, r.dst)
+
+
+def split_diseases(d_all, seed: int, frac=(0.7, 0.1, 0.2)):
+    """Disease-cold split (S3): whole diseases go to train / val / test, with ALL their treats edges.
+
+    Returns (train_edge_idx, val_edge_idx, test_edge_idx, (train_dis, val_dis, test_dis)).
+    Only diseases that have at least one treats edge are split (the other diseases carry no labels).
+    """
+    rng = np.random.RandomState(seed)
+    ds = rng.permutation(np.unique(d_all))
+    n = len(ds)
+    n_te, n_va = max(1, int(round(frac[2] * n))), max(1, int(round(frac[1] * n)))
+    te_d, va_d, tr_d = ds[:n_te], ds[n_te:n_te + n_va], ds[n_te + n_va:]
+    idx = lambda s: np.flatnonzero(np.isin(d_all, s))
+    return idx(tr_d), idx(va_d), idx(te_d), (tr_d, va_d, te_d)
