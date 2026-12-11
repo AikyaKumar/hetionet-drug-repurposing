@@ -142,3 +142,26 @@ def test_cold_diseases_have_no_treats_based_features_from_their_own_edges():
         assert np.all(F_cold[:, tr_d, k] == 0)          # every training disease hidden in its own fold
         assert np.any(F_warm[:, tr_d, k] > 0)           # warm training features still see their own edges
     assert np.any(F_warm[:, te_d, names.index("CtDrD")] > 0)   # transfer through similar diseases still works
+
+
+def test_extra_similarity_paths_are_optional_and_cold_disease_safe():
+    from hetrepurpose.run_cold_disease import crossfit_features
+    from hetrepurpose.splits import split_diseases
+    nodes, edges = _graph()
+    g = HetGraph(nodes, edges)
+    c, d = ctd_pairs(g)
+    tr, va, te, (tr_d, va_d, te_d) = split_diseases(d, seed=0)
+    keep = np.zeros(len(c), dtype=bool)
+    keep[tr] = True
+    F10, n10 = metapath_features(g, keep, drop_self_walk=True)
+    F12, n12 = metapath_features(g, keep, drop_self_walk=True, extra=True)
+    assert n12[:len(n10)] == n10 and n12[len(n10):] == ["CtDlAlD", "CtDpSpD"]
+    assert np.allclose(F12[..., :len(n10)], F10)                      # default paths unchanged
+    for n in ("CtDlAlD", "CtDpSpD"):
+        k = n12.index(n)
+        assert np.any(F12[:, te_d, k] > 0)                            # transfer reaches held-out diseases
+    # each held-out disease's own treats edges must not feed its own feature: hiding them again changes nothing
+    keep2 = keep.copy()
+    keep2[np.flatnonzero(np.isin(d, te_d))] = False
+    F12b, _ = metapath_features(g, keep2, drop_self_walk=True, extra=True)
+    assert np.allclose(F12, F12b)

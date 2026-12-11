@@ -32,6 +32,10 @@ METAPATHS = {
     "CcSEcCtD":   [("CcSE", F), ("CcSE", R), ("CtD", F)],
 }
 
+# Optional disease-similarity transfer paths (used only with extra=True; the default 10 are unchanged).
+# C-treats-D'-(shares anatomy / symptom)-D. The D' == D term is always removed (no self-walk).
+EXTRA_SIM = {"CtDlAlD": "DlA", "CtDpSpD": "DpS"}
+
 
 def _damp(A: sp.csr_matrix, w: float) -> sp.csr_matrix:
     r = np.asarray(A.sum(1)).ravel()
@@ -41,7 +45,8 @@ def _damp(A: sp.csr_matrix, w: float) -> sp.csr_matrix:
     return sp.diags(rinv) @ A @ sp.diags(cinv)
 
 
-def metapath_features(g: HetGraph, keep_ctd: np.ndarray, w: float = 0.4, drop_self_walk: bool = False):
+def metapath_features(g: HetGraph, keep_ctd: np.ndarray, w: float = 0.4, drop_self_walk: bool = False,
+                      extra: bool = False):
     """Return (features[nCompound, nDisease, K], names).
 
     drop_self_walk=True removes the C'=C term of CcSEcCtD (compound -> side effect -> the SAME
@@ -50,7 +55,26 @@ def metapath_features(g: HetGraph, keep_ctd: np.ndarray, w: float = 0.4, drop_se
     """
     cache: dict[str, sp.csr_matrix] = {}
     mats, names = [], []
-    for name, steps in METAPATHS.items():
+    paths = dict(METAPATHS)
+    if extra:
+        paths.update({k: None for k in EXTRA_SIM})
+    for name, steps in paths.items():
+        if name in EXTRA_SIM:
+            rel = EXTRA_SIM[name]
+            if rel not in g.rel or "CtD" not in g.rel:
+                warnings.warn(f"metapath {name} skipped, missing relation {rel}")
+                continue
+            if "CtD" not in cache:
+                cache["CtD"] = g.matrix("CtD", keep_ctd)
+            B = _damp(g.matrix(rel), w)
+            S = (B @ B.T).tocsr()
+            S = (S - sp.diags(S.diagonal())).tocsr()      # remove D' == D
+            S.eliminate_zeros()
+            M = (_damp(cache["CtD"], w) @ S).toarray()
+            pos = M[M > 0]
+            mats.append(np.log1p(M / (pos.mean() if pos.size else 1.0)))
+            names.append(name)
+            continue
         missing = [me for me, _ in steps if me not in g.rel]
         if missing:
             warnings.warn(f"metapath {name} skipped, missing relation(s): {missing}")
