@@ -1,0 +1,3 @@
+variant,"mean CcSEcCtD, train positives","mean CcSEcCtD, test positives","mean CcSEcCtD, all pairs"
+current,1.839,1.33,0.219
+no self-walk,1.313,1.344,0.221
