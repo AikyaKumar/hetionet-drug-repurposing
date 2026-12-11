@@ -113,3 +113,32 @@ def test_self_walk_inflates_training_positives_only():
     k = names.index("CcSEcCtD")
     gap_train = F0[c[tr], d[tr], k].mean() - F1[c[tr], d[tr], k].mean()
     assert gap_train > 0
+
+
+def test_disease_split_is_disjoint_by_disease_and_complete():
+    from hetrepurpose.splits import split_diseases
+    nodes, edges = _graph()
+    g = HetGraph(nodes, edges)
+    c, d = ctd_pairs(g)
+    tr, va, te, (tr_d, va_d, te_d) = split_diseases(d, seed=2)
+    assert len(tr) + len(va) + len(te) == len(c)
+    assert not (set(tr_d) & set(va_d)) and not (set(tr_d) & set(te_d)) and not (set(va_d) & set(te_d))
+    assert set(d[te]) == set(te_d) and set(d[tr]) == set(tr_d)
+
+
+def test_cold_diseases_have_no_treats_based_features_from_their_own_edges():
+    """For held-out diseases CrCtD and CcSEcCtD must be exactly zero (they need a treats edge at the disease);
+    the same must hold for cross-fitted training diseases in the cold-trained features."""
+    from hetrepurpose.run_cold_disease import crossfit_features
+    from hetrepurpose.splits import split_diseases
+    nodes, edges = _graph()
+    g = HetGraph(nodes, edges)
+    c, d = ctd_pairs(g)
+    tr, va, te, (tr_d, va_d, te_d) = split_diseases(d, seed=0)
+    F_warm, F_cold, names = crossfit_features(g, d, tr, tr_d, len(c), seed=0, drop_self_walk=True)
+    for n in ("CrCtD", "CcSEcCtD"):
+        k = names.index(n)
+        assert np.all(F_warm[:, te_d, k] == 0) and np.all(F_warm[:, va_d, k] == 0)
+        assert np.all(F_cold[:, tr_d, k] == 0)          # every training disease hidden in its own fold
+        assert np.any(F_warm[:, tr_d, k] > 0)           # warm training features still see their own edges
+    assert np.any(F_warm[:, te_d, names.index("CtDrD")] > 0)   # transfer through similar diseases still works
