@@ -165,3 +165,90 @@ def test_extra_similarity_paths_are_optional_and_cold_disease_safe():
     keep2[np.flatnonzero(np.isin(d, te_d))] = False
     F12b, _ = metapath_features(g, keep2, drop_self_walk=True, extra=True)
     assert np.allclose(F12, F12b)
+
+
+def test_kfold_disease_splits_cover_every_disease_once():
+    from hetrepurpose.splits import kfold_disease_splits
+    nodes, edges = _graph()
+    g = HetGraph(nodes, edges)
+    c, d = ctd_pairs(g)
+    seen = []
+    for fold, tr_d, va_d, te_d in kfold_disease_splits(d, repeat=0, k=5):
+        assert not (set(tr_d) & set(te_d)) and not (set(va_d) & set(te_d)) and not (set(tr_d) & set(va_d))
+        assert set(tr_d) | set(va_d) | set(te_d) == set(np.unique(d))
+        seen += list(te_d)
+    assert sorted(seen) == sorted(np.unique(d))
+
+
+def test_permute_treats_keeps_degrees_and_changes_edges():
+    from hetrepurpose.permute import permute_treats
+    nodes, edges = _graph()
+    g = HetGraph(nodes, edges)
+    c0, d0 = ctd_pairs(g)
+    gp = permute_treats(g, seed=1)
+    c, d = ctd_pairs(gp)
+    nC, nD = g.n("Compound"), g.n("Disease")
+    assert np.array_equal(np.bincount(c, minlength=nC), np.bincount(c0, minlength=nC))
+    assert np.array_equal(np.bincount(d, minlength=nD), np.bincount(d0, minlength=nD))
+    assert len(set(zip(c.tolist(), d.tolist()))) == len(c)            # no duplicate edges
+    assert np.mean([(a, b) in set(zip(c0.tolist(), d0.tolist())) for a, b in zip(c, d)]) < 0.5
+    assert "CtD" in g.rel and np.array_equal(ctd_pairs(g)[1], d0)      # original graph untouched
+    assert np.array_equal(gp.rel["CpD"].src, g.rel["CpD"].src)         # palliates untouched
+
+
+def test_degree_features_use_only_kept_edges():
+    nodes, edges = _graph()
+    g = HetGraph(nodes, edges)
+    c, d = ctd_pairs(g)
+    tr, va, te = split_edges(len(c), seed=0)
+    keep = np.zeros(len(c), dtype=bool)
+    keep[tr] = True
+    F, n = metapath_features(g, keep, drop_self_walk=True, extra=True, degree=True)
+    assert n[-2:] == ["degCtD", "degCG"]
+    k = n.index("degCtD")
+    nC = g.n("Compound")
+    assert np.allclose(F[:, 0, k], np.log1p(np.bincount(c[tr], minlength=nC)))   # kept (training) edges only
+    assert np.allclose(F[:, :, k], F[:, :1, k])                                  # constant across diseases
+    F0, n0 = metapath_features(g, keep, drop_self_walk=True, extra=True)
+    assert np.allclose(F[..., :len(n0)], F0)                                     # other features unchanged
+    keep_all = np.ones(len(c), dtype=bool)
+    Fa, na = metapath_features(g, keep_all, degree=True)
+    assert Fa[:, 0, na.index("degCtD")].sum() > F[:, 0, k].sum()                                  # unmasked would count held-out edges
+
+
+def _hide_diseases(g, ds):
+    import copy
+    from hetrepurpose.graph import Relation
+    r = g.rel["CtD"]
+    keep = ~np.isin(r.dst, ds)
+    g2 = copy.copy(g)
+    g2.rel = dict(g.rel)
+    g2.rel["CtD"] = Relation(r.src_kind, r.dst_kind, r.src[keep], r.dst[keep])
+    return g2
+
+
+def test_candidates_for_untreated_diseases(tmp_path):
+    from hetrepurpose.run_candidates import run
+    nodes, edges = _graph()
+    g_full = HetGraph(nodes, edges)
+    c0, d0 = ctd_pairs(g_full)
+    hidden = np.array([0, 1, 2, 3, 4])
+    g = _hide_diseases(g_full, hidden)
+    C_df, S_df = run(g, tmp_path, top=20)
+    assert set(C_df.disease_id) == {g.ids["Disease"][i] for i in hidden}          # only untreated diseases
+    assert (C_df.groupby("disease_id")["rank"].apply(lambda s: list(s) == list(range(1, 21)))).all()
+    cpd = cpd_matrix(g, (g.n("Compound"), g.n("Disease")))
+    ci = C_df.compound_id.map(g.index).to_numpy()
+    di = C_df.disease_id.map(g.index).to_numpy()
+    assert not cpd[ci, di].any()                                                  # palliates never listed
+    assert (C_df[C_df.tier == "C"].evidence == "").all()                          # tier C = no transfer evidence
+    assert (C_df[C_df.tier != "C"].evidence != "").all()                          # tier A/B always show evidence
+    assert (C_df[C_df.tier != "C"].compound_known_treatments > 0).all()
+    # planted structure: hidden true treatments should rank well above chance (top 100 of 300 compounds)
+    hit, chance = [], []
+    for d in hidden:
+        true_c = set(c0[d0 == d].tolist())
+        sub = C_df[C_df.disease_id == g.ids["Disease"][d]]
+        hit.append(np.mean([g.index[x] in true_c for x in sub.compound_id]))
+        chance.append(len(true_c) / g.n("Compound"))
+    assert np.mean(hit) > 2.5 * np.mean(chance)                                   # precision@20 well above chance

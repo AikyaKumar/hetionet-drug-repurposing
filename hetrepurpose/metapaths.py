@@ -46,9 +46,11 @@ def _damp(A: sp.csr_matrix, w: float) -> sp.csr_matrix:
 
 
 def metapath_features(g: HetGraph, keep_ctd: np.ndarray, w: float = 0.4, drop_self_walk: bool = False,
-                      extra: bool = False):
+                      extra: bool = False, degree: bool = False):
     """Return (features[nCompound, nDisease, K], names).
 
+    degree=True appends two per-compound degree features (constant across diseases): degCtD = log1p(number of
+    treats edges of the compound among the KEPT edges only) and degCG = log1p(number of gene links CbG+CuG+CdG).
     drop_self_walk=True removes the C'=C term of CcSEcCtD (compound -> side effect -> the SAME
     compound -> disease). Without it, a training pair's own treats edge adds a walk to its own
     feature, which is absent for held-out pairs. Default False keeps the original behaviour.
@@ -94,4 +96,15 @@ def metapath_features(g: HetGraph, keep_ctd: np.ndarray, w: float = 0.4, drop_se
         scale = pos.mean() if pos.size else 1.0
         mats.append(np.log1p(M / scale))
         names.append(name)
+    if degree:
+        nC, nD = g.n("Compound"), g.n("Disease")
+        r = g.rel["CtD"]
+        deg_ctd = np.bincount(r.src[keep_ctd], minlength=nC).astype(float)
+        deg_cg = np.zeros(nC)
+        for me in ("CbG", "CuG", "CdG"):
+            if me in g.rel:
+                deg_cg += np.bincount(g.rel[me].src, minlength=nC)
+        for nm, v in (("degCtD", deg_ctd), ("degCG", deg_cg)):
+            mats.append(np.repeat(np.log1p(v)[:, None], nD, axis=1))
+            names.append(nm)
     return np.stack(mats, axis=-1), names

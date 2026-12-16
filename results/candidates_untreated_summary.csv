@@ -1,0 +1,61 @@
+disease,treated_diseases_resembling_it,gene_links,tier_A_in_top,tier_B_in_top,tier_C_in_top,top_compound,top_tier
+retroperitoneal cancer,10,3,20,0,0,Doxorubicin,A
+ileum cancer,9,0,20,0,0,Epirubicin,A
+jejunal cancer,8,0,20,0,0,Epirubicin,A
+peritoneum cancer,8,1,20,0,0,Doxorubicin,A
+tracheal cancer,7,1,20,0,0,Cisplatin,A
+ureter cancer,5,1,20,0,0,Hydrochlorothiazide,A
+Fuchs' endothelial dystrophy,1,6,20,0,0,Bimatoprost,A
+mediastinal cancer,11,1,19,1,0,Tiludronate,B
+vaginal cancer,10,3,19,0,1,Topotecan,A
+vascular cancer,10,9,19,0,1,Doxorubicin,A
+duodenum cancer,8,4,19,0,1,Hyoscyamine,A
+spinal cancer,6,7,19,1,0,Temozolomide,A
+fallopian tube cancer,4,3,19,1,0,Topotecan,A
+rectum cancer,8,17,18,2,0,Capecitabine,A
+osteoarthritis,6,62,18,0,2,Etidronic acid,A
+appendix cancer,4,4,18,0,2,Pranlukast,C
+otosclerosis,2,4,18,2,0,Tiludronate,A
+meningioma,9,28,17,1,2,Temozolomide,A
+malignant mesothelioma,6,9,17,0,3,Octreotide,A
+celiac disease,5,48,17,3,0,Mesalazine,A
+age related macular degeneration,1,55,17,0,3,Vitamin A,C
+refractive error,1,98,17,2,1,Carbachol,A
+Behcet's disease,9,21,16,3,1,Acetylsalicylic acid,A
+larynx cancer,6,5,16,3,1,Nitisinone,C
+idiopathic pulmonary fibrosis,2,518,16,2,2,Roflumilast,A
+vulva cancer,8,6,15,2,3,Ursodeoxycholic acid,B
+pharynx cancer,6,16,14,2,4,Cisplatin,A
+uterine fibroid,12,403,13,3,4,Progesterone,A
+adrenal gland cancer,8,38,13,3,4,Vinblastine,A
+salivary gland cancer,8,118,13,2,5,Vitamin C,B
+bile duct cancer,5,42,13,3,4,Hyoscyamine,A
+sclerosing cholangitis,5,15,12,0,8,Colchicine,A
+anemia,2,262,12,5,3,Proguanil,A
+gallbladder cancer,4,13,11,6,3,Docetaxel,A
+chronic kidney failure,2,132,11,9,0,Cyclosporine,A
+membranous glomerulonephritis,3,27,10,3,7,Cyclosporine,A
+intracranial aneurysm,1,23,7,6,7,Boceprevir,C
+restless legs syndrome,1,12,6,3,11,Amitriptyline,A
+abdominal aortic aneurysm,1,524,6,8,6,Marimastat,C
+IgA glomerulonephritis,3,948,5,9,6,Cyclosporine,A
+Creutzfeldt-Jakob disease,2,7,5,14,1,Riluzole,A
+conduct disorder,2,12,5,5,10,Varenicline,A
+penile cancer,9,2,4,0,16,Dyclonine,C
+Parkinson's disease,2,643,3,13,4,Galantamine,A
+endogenous depression,1,33,3,13,4,Disulfiram,A
+bipolar disorder,1,106,3,6,11,Acamprosate,A
+panic disorder,1,16,3,7,10,Pentagastrin,C
+attention deficit hyperactivity disorder,1,41,1,4,15,Varenicline,A
+nasal cavity cancer,0,4,0,0,20,Pentosan Polysulfate,C
+Gilles de la Tourette syndrome,0,16,0,1,19,L-Histidine,C
+autistic disorder,0,257,0,13,7,Amobarbital,B
+thoracic aortic aneurysm,0,13,0,17,3,Marimastat,C
+dental caries,0,13,0,20,0,Metformin,B
+middle ear cancer,0,1,0,0,20,L-Cysteine,C
+schizophrenia,0,735,0,16,4,Varenicline,B
+periodontitis,0,134,0,11,9,Marimastat,C
+narcolepsy,0,27,0,7,13,Choline,C
+degenerative disc disease,0,14,0,18,2,Marimastat,C
+cleft lip,0,54,0,8,12,Methotrexate,B
+pleural cancer,0,0,0,0,20,Goserelin,C
