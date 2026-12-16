@@ -40,3 +40,15 @@ def split_diseases(d_all, seed: int, frac=(0.7, 0.1, 0.2)):
     te_d, va_d, tr_d = ds[:n_te], ds[n_te:n_te + n_va], ds[n_te + n_va:]
     idx = lambda s: np.flatnonzero(np.isin(d_all, s))
     return idx(tr_d), idx(va_d), idx(te_d), (tr_d, va_d, te_d)
+
+
+def kfold_disease_splits(d_all, repeat: int = 0, k: int = 5, val_frac: float = 0.1):
+    """Disease-level k-fold: in one repeat every treated disease is in the test set exactly once.
+    Yields (fold, train_dis, val_dis, test_dis)."""
+    rng = np.random.RandomState(1000 + repeat)
+    ds = rng.permutation(np.unique(d_all))
+    folds = np.array_split(ds, k)
+    n_va = max(1, int(round(val_frac * len(ds))))
+    for i in range(k):
+        rest = rng.permutation(np.concatenate([folds[j] for j in range(k) if j != i]))
+        yield i, rest[n_va:], rest[:n_va], folds[i]
