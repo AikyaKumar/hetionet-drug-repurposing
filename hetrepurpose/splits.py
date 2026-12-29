@@ -52,3 +52,48 @@ def kfold_disease_splits(d_all, repeat: int = 0, k: int = 5, val_frac: float = 0
     for i in range(k):
         rest = rng.permutation(np.concatenate([folds[j] for j in range(k) if j != i]))
         yield i, rest[n_va:], rest[:n_va], folds[i]
+
+
+def compound_clusters(g, c_all):
+    """Near-duplicate groups for the compound-cold split: connected components of the compound-resembles-compound
+    (CrC) graph restricted to compounds that have a treats edge. Returns (treated_compounds, cluster_of) where
+    cluster_of[c] is a cluster id for treated compounds and -1 for every other compound."""
+    import scipy.sparse as sp
+    from scipy.sparse.csgraph import connected_components
+    nC = g.n("Compound")
+    treated = np.unique(c_all)
+    A = g.matrix("CrC") if "CrC" in g.rel else sp.csr_matrix((nC, nC))
+    A = ((A + A.T) > 0).tocsr()
+    n, lab = connected_components(A[treated][:, treated], directed=False)
+    cluster_of = np.full(nC, -1, dtype=int)
+    cluster_of[treated] = lab
+    return treated, cluster_of
+
+
+def kfold_compound_splits(c_all, cluster_of, repeat: int = 0, k: int = 5, val_frac: float = 0.1):
+    """Compound-level k-fold grouped by cluster (all compounds of a cluster go to the same side), balanced by the
+    number of treats edges. In one repeat every treated compound is in the test set exactly once.
+    Yields (fold, train_compounds, val_compounds, test_compounds)."""
+    rng = np.random.RandomState(2000 + repeat)
+    treated = np.unique(c_all)
+    clusters = np.unique(cluster_of[treated])
+    edges_of = {cl: int(np.sum(cluster_of[c_all] == cl)) for cl in clusters}
+    members = {cl: treated[cluster_of[treated] == cl] for cl in clusters}
+    order = sorted(clusters, key=lambda cl: (-edges_of[cl], rng.rand()))
+    fold_of, load = {}, np.zeros(k)
+    for cl in order:
+        i = int(np.argmin(load + rng.rand(k) * 1e-6))
+        fold_of[cl] = i
+        load[i] += edges_of[cl]
+    n_va = max(1, int(round(val_frac * len(treated))))
+    for i in range(k):
+        test = np.concatenate([members[cl] for cl in clusters if fold_of[cl] == i])
+        rest = [cl for cl in clusters if fold_of[cl] != i]
+        rng.shuffle(rest)
+        val, train, n_val = [], [], 0
+        for cl in rest:
+            if n_val < n_va:
+                val.append(members[cl]); n_val += len(members[cl])
+            else:
+                train.append(members[cl])
+        yield i, np.concatenate(train), np.concatenate(val), test
