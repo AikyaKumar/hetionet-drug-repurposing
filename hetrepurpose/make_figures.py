@@ -104,6 +104,8 @@ def fig_permutation(res, out):
         ax.set_title(f"Gain over popularity, {met}")
     axes[0].legend(frameon=False, fontsize=8)
     fig.suptitle("Gain over popularity with real labels vs labels shuffled with the same degrees", y=1.03, fontsize=11)
+    fig.text(0.5, -0.04, "Error bars: standard deviation over the shuffles. The real-label bars are one run; their intervals are in Figure 4.",
+             ha="center", fontsize=7.5, color="#555")
     fig.tight_layout()
     fig.savefig(out / "fig2_permutation.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
@@ -119,7 +121,7 @@ def fig_by_degree(res, out):
     P["bin"] = pd.cut(P["compound_train_degree"], [-1, 0, 1, 4, 10**6], labels=["0", "1", "2-4", "5+"])
     share = P["bin"].value_counts(normalize=True).reindex(["0", "1", "2-4", "5+"])
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.8))
-    for ax, (met, f) in zip(axes, (("MRR", lambda r: 1.0 / r), ("Hits@100", lambda r: (r <= 100) * 1.0))):
+    for ax, (met, f) in zip(axes, (("MRR", lambda r: 1.0 / r), ("Hits@10", lambda r: (r <= 10) * 1.0))):
         for j, (m, lab, c) in enumerate((("pop", "popularity", COL["baseline"]), ("m12", "model", COL["model"]))):
             v = P.groupby("bin", observed=True)[f"rank_{m}"].apply(lambda r: f(r).mean()).reindex(["0", "1", "2-4", "5+"])
             ax.bar(np.arange(4) + (j - 0.5) * 0.36, v.values, 0.36, color=c, label=lab)
@@ -129,6 +131,8 @@ def fig_by_degree(res, out):
         ax.set_title(met)
     axes[0].legend(frameon=False)
     fig.suptitle("Unseen diseases: results by how many treatments the compound already has", y=1.03, fontsize=11)
+    fig.text(0.5, -0.05, "Popularity cannot rank compounds that have no treatment in training, so its bars are near zero there. "
+             "Averaged over held-out pairs.", ha="center", fontsize=7.5, color="#555")
     fig.tight_layout()
     fig.savefig(out / "fig3_by_compound_degree.png", dpi=200, bbox_inches="tight")
     plt.close(fig)
