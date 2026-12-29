@@ -4,6 +4,7 @@ scipy
 scikit-learn
 tabulate
 pytest
+matplotlib
 # stage 2 only (GNN):
 # torch
 # torch_geometric

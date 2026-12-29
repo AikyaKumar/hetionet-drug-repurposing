@@ -252,3 +252,42 @@ def test_candidates_for_untreated_diseases(tmp_path):
         hit.append(np.mean([g.index[x] in true_c for x in sub.compound_id]))
         chance.append(len(true_c) / g.n("Compound"))
     assert np.mean(hit) > 2.5 * np.mean(chance)                                   # precision@20 well above chance
+
+
+def test_compound_kfold_covers_every_compound_once_and_keeps_similar_compounds_together():
+    from hetrepurpose.splits import compound_clusters, kfold_compound_splits
+    nodes, edges = _graph()
+    g = HetGraph(nodes, edges)
+    c, d = ctd_pairs(g)
+    treated, cluster_of = compound_clusters(g, c)
+    A = ((g.matrix("CrC") + g.matrix("CrC").T) > 0).toarray()
+    seen = []
+    for fold, tr_c, va_c, te_c in kfold_compound_splits(c, cluster_of, repeat=0, k=5):
+        assert not (set(tr_c) & set(te_c)) and not (set(va_c) & set(te_c)) and not (set(tr_c) & set(va_c))
+        assert set(tr_c) | set(va_c) | set(te_c) == set(treated)
+        other = np.concatenate([tr_c, va_c])
+        assert not A[np.ix_(te_c, other)].any()          # no CrC edge between a test compound and a training/validation one
+        seen += list(te_c)
+    assert sorted(seen) == sorted(treated)
+
+
+def test_compound_cold_features_have_no_own_treats_paths():
+    from hetrepurpose.run_cold_compound import crossfit_features_by_compound
+    from hetrepurpose.splits import compound_clusters, kfold_compound_splits
+    nodes, edges = _graph()
+    g = HetGraph(nodes, edges)
+    c, d = ctd_pairs(g)
+    treated, cluster_of = compound_clusters(g, c)
+    fold, tr_c, va_c, te_c = next(kfold_compound_splits(c, cluster_of, repeat=0, k=5))
+    tr = np.flatnonzero(np.isin(c, tr_c))
+    F_warm, F_cold, names = crossfit_features_by_compound(g, c, cluster_of, tr, tr_c, len(c), seed=0,
+                                                          drop_self_walk=True, extra=True)
+    for n in ("CtDrD", "CtDlAlD", "CtDpSpD"):
+        k = names.index(n)
+        assert np.all(F_warm[te_c, :, k] == 0) and np.all(F_warm[va_c, :, k] == 0)   # held-out compounds
+        assert np.all(F_cold[tr_c, :, k] == 0)                                       # cross-fitted training compounds
+        assert np.any(F_warm[tr_c, :, k] > 0)                                        # warm training features see own edges
+    k = names.index("CrCtD")
+    assert np.all(F_warm[te_c, :, k] == 0)      # by design: every treated near-duplicate of a test compound is held out too
+    k = names.index("CcSEcCtD")
+    assert np.any(F_warm[te_c, :, k] > 0)       # transfer through shared side effects with other treated compounds works
